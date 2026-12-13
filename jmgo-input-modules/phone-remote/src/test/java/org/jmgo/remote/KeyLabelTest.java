@@ -1,5 +1,6 @@
 package org.jmgo.remote;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -31,6 +32,15 @@ public class KeyLabelTest {
         assertFalse(KeyLabel.isSubmit("Поиск видео, фильмов, сериалов", null));
         assertTrue(KeyLabel.isLayoutSwitch("ENG"));
         assertTrue(KeyLabel.isLayoutSwitch("РУС"));
-        assertFalse(KeyLabel.isLayoutSwitch("#&,"));
+        assertTrue(KeyLabel.isLayoutSwitch("#&,"));
+        assertTrue(KeyLabel.isLayoutSwitch("!#1"));
+        assertFalse(KeyLabel.isLayoutSwitch("Найти"));
+    }
+
+    @Test public void spaceIsTheMiddleOfThreeIconKeysOnly() {
+        assertEquals(1, IconKeyColumn.spaceIndex(3));
+        assertEquals(-1, IconKeyColumn.spaceIndex(2));
+        assertEquals(-1, IconKeyColumn.spaceIndex(0));
+        assertEquals(-1, IconKeyColumn.spaceIndex(5));
     }
 }

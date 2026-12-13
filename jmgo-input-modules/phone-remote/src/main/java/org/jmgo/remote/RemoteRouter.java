@@ -17,6 +17,8 @@ public final class RemoteRouter {
         boolean openLink(String url);
         /** Starts one of the apps from the fixed shortcut list. */
         boolean launch(AppShortcut shortcut);
+        /** Lists what is on screen, one element per line. For diagnosing apps the remote misreads. */
+        String describeScreen();
     }
 
     /** Largest single move or swipe; anything bigger is a malformed request, not a gesture. */
@@ -54,6 +56,9 @@ public final class RemoteRouter {
         }
         String path = request.path();
         if (request.method().equals("GET") && path.equals("/")) return new Response(200, HTML, page);
+        if (request.method().equals("GET") && path.equals("/tree")) {
+            return new Response(200, TEXT, device.describeScreen());
+        }
         if (!request.method().equals("POST")) return new Response(404, TEXT, "not found");
 
         if (path.equals("/key")) {

@@ -18,7 +18,7 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 16px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, system-ui, sans-serif;
     overscroll-behavior: none; }
-  body { display: flex; flex-direction: column; gap: 10px; height: 100dvh; max-width: 480px;
+  body { display: flex; flex-direction: column; gap: 10px; height: 100vh; height: 100dvh; max-width: 480px;
     margin: 0 auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
              calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
@@ -60,10 +60,12 @@
     color: var(--muted); }
   .segment button.active { background: var(--raised); color: var(--text); }
 
-  /* Main control area takes whatever height is left. */
-  .stage { flex: 1 1 0; min-height: 0; display: grid; place-items: center; }
+  /* Main control area takes whatever height is left. Children are positioned absolutely:
+     percentage heights inside flex/grid items are unreliable in mobile Safari. */
+  .stage { flex: 1 1 0; min-height: 180px; position: relative; }
 
-  .dpad { position: relative; height: min(100%, 78vw, 340px); aspect-ratio: 1; border-radius: 50%;
+  .dpad { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px;
+    transform: translate(-50%, -50%); border-radius: 50%;
     background: radial-gradient(circle at 50% 35%, #232b37, #141920 72%);
     box-shadow: 0 0 0 1px var(--line), 0 14px 30px rgba(0, 0, 0, .45); }
   .dpad button { position: absolute; display: grid; place-items: center; color: #c9d3de; }
@@ -78,14 +80,16 @@
   .dpad button.down-state { color: var(--accent); }
   .dpad .ok.down-state { color: #fff; filter: brightness(.82); transform: scale(.96); }
 
-  .touch { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 46px;
-    grid-template-rows: 1fr 52px; gap: 8px; }
+  .touch { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+  #touchpad { position: absolute; left: 0; top: 0; right: 54px; bottom: 60px; }
+  #scrollstrip { position: absolute; top: 0; right: 0; width: 46px; bottom: 60px; }
+  #click { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; }
   #touchpad, #scrollstrip { border-radius: var(--radius); background: var(--panel);
-    border: 1px solid var(--line); touch-action: none; display: grid; place-items: center;
-    color: #4f5d6e; font-size: 13px; text-align: center; line-height: 1.5; }
+    border: 1px solid var(--line); touch-action: none; display: flex; align-items: center;
+    justify-content: center; color: #4f5d6e; font-size: 13px; text-align: center; line-height: 1.5; }
   #touchpad.active, #scrollstrip.active { border-color: var(--accent); }
   #scrollstrip svg { width: 20px; height: 44px; }
-  #click { grid-column: 1 / 3; border-radius: 14px; background: var(--raised); font-weight: 600; }
+  #click { border-radius: 14px; background: var(--raised); font-weight: 600; }
 
   /* Keys that are always at hand. */
   .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -278,6 +282,15 @@
   tabPad.addEventListener('click', function () { selectTab(false); });
   tabTouch.addEventListener('click', function () { selectTab(true); });
   try { if (localStorage.getItem('tab') === 'touch') selectTab(true); } catch (e) {}
+
+  // The D-pad is a circle as large as the free area allows.
+  var stage = document.querySelector('.stage');
+  function fitDpad() {
+    var size = Math.max(180, Math.min(stage.clientWidth, stage.clientHeight, 340));
+    dpad.style.width = dpad.style.height = size + 'px';
+  }
+  window.addEventListener('resize', fitDpad);
+  fitDpad();
 
   // --- Touchpad -----------------------------------------------------------
   // Deltas pile up while a request is in flight, so a slow network makes the

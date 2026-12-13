@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 
 /**
@@ -90,6 +91,42 @@ final class AccessibilityRemoteDevice implements RemoteRouter.Device {
         } catch (ActivityNotFoundException | SecurityException e) {
             return false;
         }
+    }
+
+    @Override
+    public String describeScreen() {
+        StringBuilder out = new StringBuilder();
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        if (root == null) return "no active window\n";
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        Rect bounds = new Rect();
+        int visited = 0;
+        while (!queue.isEmpty() && visited++ < MAX_NODES) {
+            AccessibilityNodeInfo node = queue.poll();
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) queue.add(child);
+            }
+            if (!node.isVisibleToUser()) continue;
+            boolean interesting = node.isClickable() || node.isFocusable() || node.isEditable()
+                    || node.isScrollable() || node.getText() != null
+                    || node.getContentDescription() != null;
+            if (!interesting) continue;
+            node.getBoundsInScreen(bounds);
+            out.append(bounds.toShortString())
+                    .append(node.isClickable() ? " click" : "")
+                    .append(node.isFocusable() ? " focus" : "")
+                    .append(node.isFocused() ? " FOCUSED" : "")
+                    .append(node.isEditable() ? " edit" : "")
+                    .append(node.isScrollable() ? " scroll" : "")
+                    .append(" | ").append(node.getClassName())
+                    .append(" | text=").append(node.getText())
+                    .append(" | desc=").append(node.getContentDescription())
+                    .append(" | id=").append(node.getViewIdResourceName())
+                    .append('\n');
+        }
+        return out.toString();
     }
 
     private static final Matcher CLICKABLE = new Matcher() {
@@ -202,10 +239,17 @@ final class AccessibilityRemoteDevice implements RemoteRouter.Device {
         for (int i = 0; i < text.length(); i++) {
             char character = Character.toLowerCase(text.charAt(i));
             if (!press(keyboard.keys.get(character))) {
-                // The letter may live on the other layout (Cyrillic vs Latin).
-                if (!press(keyboard.layoutSwitch)) continue;
-                keyboard = scanKeyboard();
-                if (!press(keyboard.keys.get(character))) continue;
+                // The letter may live on another layout (Cyrillic, Latin, digits): try each
+                // layout key until one brings the letter up.
+                boolean found = false;
+                for (int option = 0; option < keyboard.layoutSwitches.size() && !found; option++) {
+                    if (!press(keyboard.layoutSwitches.get(option))) continue;
+                    Keyboard switched = scanKeyboard();
+                    if (switched.keys.isEmpty()) continue;
+                    keyboard = switched;
+                    found = press(keyboard.keys.get(character));
+                }
+                if (!found) continue;
             }
             typed++;
         }
@@ -219,7 +263,9 @@ final class AccessibilityRemoteDevice implements RemoteRouter.Device {
         final HashMap<Character, AccessibilityNodeInfo> keys = new HashMap<>();
         AccessibilityNodeInfo clear;
         AccessibilityNodeInfo submit;
-        AccessibilityNodeInfo layoutSwitch;
+        final ArrayList<AccessibilityNodeInfo> layoutSwitches = new ArrayList<>();
+        /** Clickable keys that show only an icon, top to bottom. */
+        final ArrayList<AccessibilityNodeInfo> iconKeys = new ArrayList<>();
     }
 
     private Keyboard scanKeyboard() {
@@ -238,7 +284,10 @@ final class AccessibilityRemoteDevice implements RemoteRouter.Device {
             if (!node.isVisibleToUser()) continue;
             CharSequence text = node.getText();
             CharSequence description = node.getContentDescription();
-            if (text == null && description == null) continue;
+            if (text == null && description == null) {
+                if (node.isClickable() && node.getChildCount() == 0) keyboard.iconKeys.add(node);
+                continue;
+            }
             if (text != null && text.length() == 1) {
                 char character = Character.toLowerCase(text.charAt(0));
                 if (!keyboard.keys.containsKey(character)) keyboard.keys.put(character, node);
@@ -248,11 +297,42 @@ final class AccessibilityRemoteDevice implements RemoteRouter.Device {
                 keyboard.clear = node;
             } else if (keyboard.submit == null && KeyLabel.isSubmit(text, description)) {
                 keyboard.submit = node;
-            } else if (keyboard.layoutSwitch == null && KeyLabel.isLayoutSwitch(text)) {
-                keyboard.layoutSwitch = node;
+            } else if (KeyLabel.isLayoutSwitch(text)) {
+                keyboard.layoutSwitches.add(node);
             }
         }
+        if (!keyboard.keys.isEmpty() && !keyboard.keys.containsKey(' ')) {
+            AccessibilityNodeInfo space = unlabeledSpace(keyboard);
+            if (space != null) keyboard.keys.put(' ', space);
+        }
         return keyboard;
+    }
+
+    /**
+     * Rutube TV draws backspace, space and shift as bare icons stacked in one column beside
+     * the letters, with nothing for accessibility to read. Space is the middle one.
+     */
+    private static AccessibilityNodeInfo unlabeledSpace(Keyboard keyboard) {
+        int top = Integer.MAX_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        Rect bounds = new Rect();
+        for (AccessibilityNodeInfo key : keyboard.keys.values()) {
+            key.getBoundsInScreen(bounds);
+            top = Math.min(top, bounds.top);
+            bottom = Math.max(bottom, bounds.bottom);
+        }
+        ArrayList<AccessibilityNodeInfo> column = new ArrayList<>();
+        ArrayList<Integer> centers = new ArrayList<>();
+        for (AccessibilityNodeInfo key : keyboard.iconKeys) {
+            key.getBoundsInScreen(bounds);
+            if (bounds.centerY() < top || bounds.centerY() > bottom) continue;
+            int at = 0;
+            while (at < centers.size() && centers.get(at) < bounds.centerY()) at++;
+            column.add(at, key);
+            centers.add(at, bounds.centerY());
+        }
+        return IconKeyColumn.spaceIndex(column.size()) < 0
+                ? null : column.get(IconKeyColumn.spaceIndex(column.size()));
     }
 
     private static boolean press(AccessibilityNodeInfo label) {

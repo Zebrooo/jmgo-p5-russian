@@ -25,9 +25,10 @@ final class KeyLabel {
         return isAny(description, "поиск", "найти", "search") || isAny(text, "поиск", "найти", "search");
     }
 
-    /** The key that switches between Cyrillic and Latin layouts. */
+    /** A key that brings up another layout: Cyrillic, Latin, or digits and symbols. */
     static boolean isLayoutSwitch(CharSequence text) {
-        return isAny(text, "eng", "en", "рус", "ру", "rus", "ru", "abc", "абв");
+        return isAny(text, "eng", "en", "рус", "ру", "rus", "ru", "abc", "абв",
+                "123", "?123", "!#1", "#&,", "#+=");
     }
 
     private static boolean isAny(CharSequence value, String... options) {

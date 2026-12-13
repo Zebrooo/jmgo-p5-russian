@@ -40,6 +40,10 @@ public class RemoteRouterTest {
             return true;
         }
 
+        @Override public String describeScreen() {
+            return "screen";
+        }
+
         @Override public boolean movePointer(int dx, int dy) {
             calls.add("move:" + dx + "," + dy);
             return true;
@@ -123,6 +127,11 @@ public class RemoteRouterTest {
         assertEquals(200, router.handle(request(post("/app?id=rutube&k=" + TOKEN, ""))).status);
         assertEquals(400, router.handle(request(post("/app?id=com.android.settings&k=" + TOKEN, ""))).status);
         assertEquals("[launch:RUTUBE]", device.calls.toString());
+    }
+
+    @Test public void screenDescriptionNeedsTheToken() throws Exception {
+        assertEquals("screen", router.handle(request("GET /tree?k=" + TOKEN + " HTTP/1.1\r\n\r\n")).body);
+        assertEquals(403, router.handle(request("GET /tree HTTP/1.1\r\n\r\n")).status);
     }
 
     @Test public void reportsMissingField() throws Exception {

@@ -19,6 +19,8 @@
 include ':app'
 include ':input-core'
 project(':input-core').projectDir = new File(settingsDir, '../../jmgo-input-modules/input-core')
+include ':phone-remote'
+project(':phone-remote').projectDir = new File(settingsDir, '../../jmgo-input-modules/phone-remote')
 
 def localPropertiesFile = new File(rootProject.projectDir, "local.properties")
 def properties = new Properties()

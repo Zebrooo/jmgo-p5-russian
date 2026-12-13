@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- Shows the QR link. Exported so a launcher tile can open it; it only displays. -->
+        <activity
+            android:name="org.jmgo.remote.PhoneRemoteActivity"
+            android:banner="@drawable/phone_remote_banner"
+            android:exported="true"
+            android:label="Пульт с телефона"
+            android:screenOrientation="landscape"
+            android:theme="@style/PhoneRemoteTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

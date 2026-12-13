@@ -99,6 +99,7 @@ flutter {
 
 dependencies {
     implementation project(':input-core')
+    implementation project(':phone-remote')
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.10.3'

@@ -19,6 +19,7 @@ import org.jmgo.input.core.MicrophoneKeyDebouncer
 import org.jmgo.input.core.MicrophoneKeyPolicy
 import org.jmgo.input.core.VoiceRoute
 import org.jmgo.input.core.VoiceSessionGate
+import org.jmgo.remote.PhoneRemoteHost
 import java.util.UUID
 
 class NativeVoiceAccessibilityService : AccessibilityService() {
@@ -55,6 +56,7 @@ class NativeVoiceAccessibilityService : AccessibilityService() {
         }
         resultReceiverRegistered = true
         VoiceDiagnostics.serviceConnected(System.currentTimeMillis())
+        PhoneRemoteHost.start(this)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -213,6 +215,7 @@ class NativeVoiceAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        PhoneRemoteHost.stop()
         if (resultReceiverRegistered) {
             unregisterReceiver(resultReceiver)
             resultReceiverRegistered = false

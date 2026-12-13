@@ -299,16 +299,23 @@
   var SCROLL_SPEED = 3.0, TAP_MS = 250, TAP_SLOP = 10;
   var pending = { pointer: [0, 0], scroll: [0, 0] }, busy = false;
 
+  /** Whole pixels waiting to be sent for one kind of movement, or null if under a pixel. */
+  function take(kind) {
+    var dx = Math.round(pending[kind][0]), dy = Math.round(pending[kind][1]);
+    if (!dx && !dy) return null;
+    pending[kind][0] -= dx; pending[kind][1] -= dy;
+    return [dx, dy];
+  }
+
   function flush() {
     if (busy) return;
-    var kind = (pending.scroll[0] || pending.scroll[1]) ? 'scroll'
-      : (pending.pointer[0] || pending.pointer[1]) ? 'pointer' : null;
-    if (!kind) return;
-    var dx = Math.round(pending[kind][0]), dy = Math.round(pending[kind][1]);
-    if (!dx && !dy) return;
-    pending[kind][0] -= dx; pending[kind][1] -= dy;
+    // A fraction of a pixel left over from scrolling must not hold the cursor back, so the
+    // kind is chosen by what is actually sendable, not by what is non-zero.
+    var kind = 'scroll', delta = take('scroll');
+    if (!delta) { kind = 'pointer'; delta = take('pointer'); }
+    if (!delta) return;
     busy = true;
-    send('/' + kind + '?dx=' + dx + '&dy=' + dy).then(null, function () {})
+    send('/' + kind + '?dx=' + delta[0] + '&dy=' + delta[1]).then(null, function () {})
       .then(function () { busy = false; flush(); });
   }
 
